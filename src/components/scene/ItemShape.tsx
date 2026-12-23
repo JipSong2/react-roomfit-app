@@ -53,12 +53,32 @@ const getFrontMarker = (item: PlacedItem) => {
     }
 };
 
+// 글자 너비 어림값 (글자 크기의 배수): 한글은 1, 영문·숫자·기호·공백은 0.6
+const textUnits = (text: string): number =>
+    Array.from(text).reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 0.6 : 1), 0);
+
+// 가구 이름을 몇 줄로 보여줄지 정함: 한 줄에 들어가면 1줄, 아니면 공백이나 '(' 앞에서 나눠 2줄, 그래도 안 들어가면 숨김(빈 배열)
+const getLabelLines = (name: string, width: number, depth: number, labelSize: number): string[] => {
+    const fits = (lines: string[]): boolean =>
+        lines.every(line => textUnits(line) * labelSize <= width) && lines.length * labelSize * 1.2 <= depth;
+
+    if (fits([name])) return [name];
+
+    // 나눌 수 있는 위치가 여러 개면 긴 줄이 가장 짧아지는 것을 고름
+    const longest = (lines: string[]): number => Math.max(...lines.map(textUnits));
+    const [best] = Array.from(name.matchAll(/\s|\(/g), match => [name.slice(0, match.index).trim(), name.slice(match.index).trim()])
+        .filter(lines => lines.every(line => line !== ''))
+        .sort((a, b) => longest(a) - longest(b));
+
+    return best && fits(best) ? best : [];
+};
+
 const ItemShape: React.FC<ItemShapeProps> = memo(({ item, showLabel, labelSize, isSelected = false, isGhosted = false, onSelect, onDragStart }) => {
     const footprint = getFootprint(item);
     const marker = getFrontMarker(item);
 
-    // 이름이 상자 안에 들어갈 때만 보여줌 (한글은 글자 하나가 대략 글자 크기만큼의 너비)
-    const labelFits = item.name.length * labelSize <= footprint.width && labelSize * 1.2 <= footprint.depth;
+    // 이름은 상자 안에 들어갈 때만 보여줌 (길면 2줄)
+    const labelLines = getLabelLines(item.name, footprint.width, footprint.depth, labelSize);
 
     // 잠금 표시가 들어갈 만큼 가구가 큰지
     const lockSize = labelSize * 1.4;
@@ -122,17 +142,23 @@ const ItemShape: React.FC<ItemShapeProps> = memo(({ item, showLabel, labelSize, 
                     size={lockSize}
                 />
             )}
-            {showLabel && labelFits && (
+            {showLabel && labelLines.length > 0 && (
                 <text
-                    x={footprint.x + footprint.width / 2}
-                    y={footprint.y + footprint.depth / 2}
                     textAnchor="middle"
                     dominantBaseline="central"
                     fontSize={labelSize}
                     fill="#0f172a"
                     pointerEvents="none"
                 >
-                    {item.name}
+                    {labelLines.map((line, index) => (
+                        <tspan
+                            key={index}
+                            x={footprint.x + footprint.width / 2}
+                            y={footprint.y + footprint.depth / 2 + (index - (labelLines.length - 1) / 2) * labelSize * 1.2}
+                        >
+                            {line}
+                        </tspan>
+                    ))}
                 </text>
             )}
         </g>
