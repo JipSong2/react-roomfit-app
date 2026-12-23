@@ -69,9 +69,8 @@ const RoomCanvas: React.FC<RoomCanvasProps> = ({ containerRef, view, isReady, on
     const isSpaceDown = useSpaceKey();
 
     const pan = useRef<PanSession | null>(null);
-    // 클릭 없이 하는 화면 이동(스페이스를 누른 채 마우스 움직이기)과, 다른 버튼을 누른 채 휠 버튼을 누르는 이동에서 직전 마우스 위치
+    // 클릭 없이 하는 화면 이동(스페이스를 누른 채 마우스 움직이기, 다른 버튼을 누른 채 휠 버튼 누르기)에서 직전 마우스 위치
     const hoverPan = useRef<{ x: number; y: number } | null>(null);
-    const chordPan = useRef<{ x: number; y: number } | null>(null);
     const [isPanning, setIsPanning] = useState(false);
 
     const { drag, startDrag } = useItemDrag(toWorld, view.scale);
@@ -190,27 +189,16 @@ const RoomCanvas: React.FC<RoomCanvasProps> = ({ containerRef, view, isReady, on
     //  2) 가구·구역을 끄는 도중(왼쪽 버튼 누름)에 휠 버튼을 함께 누르고 움직이면 화면이 움직임
     //     ※ 이미 다른 버튼이 눌려 있으면 두 번째 버튼은 pointerdown이 아니라 pointermove(buttons 변화)로 오기 때문에 여기서 처리함
     const trackHoverPan = (event: PointerEvent<HTMLDivElement>) => {
-        if (pan.current) {
+        const isWheelHeld = (event.buttons & 4) !== 0;
+        if (pan.current || (!isSpaceDown && !isWheelHeld)) {
             hoverPan.current = null;
-            chordPan.current = null;
             return;
         }
 
-        if (isSpaceDown) {
-            const last = hoverPan.current;
-            if (last) onPan(event.clientX - last.x, event.clientY - last.y);
-            hoverPan.current = { x: event.clientX, y: event.clientY };
-        } else {
-            hoverPan.current = null;
-        }
-
-        if ((event.buttons & 4) !== 0) {
-            const last = chordPan.current;
-            if (last) onPan(event.clientX - last.x, event.clientY - last.y);
-            chordPan.current = { x: event.clientX, y: event.clientY };
-        } else {
-            chordPan.current = null;
-        }
+        // 두 조건이 동시에 참이어도 이동은 한 번만 반영 (따로 처리하면 같은 거리를 두 번 더해 2배로 빨라짐)
+        const last = hoverPan.current;
+        if (last) onPan(event.clientX - last.x, event.clientY - last.y);
+        hoverPan.current = { x: event.clientX, y: event.clientY };
     };
 
     // 휠 버튼을 누르면 브라우저가 '자동 스크롤'(커서를 오르내리면 스크롤되는 상태)을 켬. 평소에는 pointerdown을 막아서 안 켜지지만,

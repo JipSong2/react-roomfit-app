@@ -89,6 +89,9 @@ export const useCatalogDrag = (
                 if (!started) {
                     if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_START_PX) return;
                     started = true;
+                    // 누른 카드(버튼)에 남은 포커스를 해제: 끄는 도중 스페이스를 누르면 브라우저가 '버튼 누름'으로 처리해 가구가 추가되고,
+                    // useSpaceKey도 버튼 위의 스페이스는 무시해서 화면 이동이 되지 않음
+                    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
                 }
 
                 const current = latest.current;
